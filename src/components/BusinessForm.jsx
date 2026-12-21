@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { useState } from 'react';
 import { X, MapPin, ShieldCheck } from 'lucide-react';
+import { LocationPicker } from './LocationPicker.jsx';
 import { categories } from '../data.js';
 
 export function BusinessForm({ onClose, onSubmit }) {
   const [form, setForm] = useState({ name: '', category: 'alimentacao', address: '', phone: '', description: '', lat: '', lng: '' });
   const [busy, setBusy] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   function update(key, value) { setForm(current => ({ ...current, [key]: value })); }
   async function submit(event) {
     event.preventDefault();
@@ -23,8 +26,10 @@ export function BusinessForm({ onClose, onSubmit }) {
         <label>Endereço completo<input required maxLength="160" value={form.address} onChange={e => update('address', e.target.value)} placeholder="Rua, número, bairro, Uberlândia - MG" /></label>
         <label>Telefone ou WhatsApp<input maxLength="24" value={form.phone} onChange={e => update('phone', e.target.value)} /></label>
         <div className="coordinate-fields"><label>Latitude<input inputMode="decimal" value={form.lat} onChange={e => update('lat', e.target.value)} placeholder="-18.9186" /></label><label>Longitude<input inputMode="decimal" value={form.lng} onChange={e => update('lng', e.target.value)} placeholder="-48.2772" /></label></div>
+        <button type="button" className="button button-quiet" onClick={() => setPickerOpen(open => !open)}><MapPin size={15}/>{pickerOpen ? 'Fechar mapa' : 'Marcar localização no mapa'}</button>
+        {pickerOpen && <LocationPicker value={form.lat && form.lng ? [Number(form.lat), Number(form.lng)] : null} onPick={point => { update('lat', point[0].toFixed(6)); update('lng', point[1].toFixed(6)); }} />}
         <label>Descrição<textarea maxLength="240" value={form.description} onChange={e => update('description', e.target.value)} /></label>
-        <div className="form-note"><MapPin size={15} /><span>Sem coordenadas, o endereço fica cadastrado, mas não entra no mapa de calor até ser geolocalizado.</span></div>
+        <div className="form-note"><MapPin size={15} /><span>Marque a posição no mapa ou informe as coordenadas. Sem posição, o cadastro não entra no mapa de calor.</span></div>
         <div className="form-note"><ShieldCheck size={15} /><span>Os cadastros enviados ao banco de dados serão publicados somente após aprovação.</span></div>
         <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Salvando…' : 'Enviar cadastro'}</button>
       </form>
