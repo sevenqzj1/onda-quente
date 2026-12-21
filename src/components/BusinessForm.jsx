@@ -1,13 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, MapPin, ShieldCheck } from 'lucide-react';
 import { LocationPicker } from './LocationPicker.jsx';
 import { categories } from '../data.js';
 
 export function BusinessForm({ onClose, onSubmit }) {
-  const [form, setForm] = useState({ name: '', category: 'alimentacao', address: '', phone: '', description: '', lat: '', lng: '' });
+  const [form, setForm] = useState(() => {
+    const empty = { name: '', category: 'alimentacao', address: '', phone: '', description: '', lat: '', lng: '' };
+    try {
+      const saved = window.localStorage.getItem('oq-business-draft-v1');
+      return saved ? { ...empty, ...JSON.parse(saved) } : empty;
+    } catch { return empty; }
+  });
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [formError, setFormError] = useState('');
+  useEffect(() => {
+    try { window.localStorage.setItem('oq-business-draft-v1', JSON.stringify(form)); } catch { /* storage may be disabled or full */ }
+  }, [form]);
   function update(key, value) { setForm(current => ({ ...current, [key]: value })); }
   async function submit(event) {
     event.preventDefault();
@@ -22,8 +31,12 @@ export function BusinessForm({ onClose, onSubmit }) {
     setFormError('');
     setBusy(true);
     const categoryLabel = categories.find(item => item.id === form.category)?.label || 'Comércio';
-    try { await onSubmit({ ...form, categoryLabel, lat: form.lat.trim() ? Number(form.lat) : null, lng: form.lng.trim() ? Number(form.lng) : null }); }
-    finally { setBusy(false); }
+    try {
+      const saved = await onSubmit({ ...form, categoryLabel, lat: form.lat.trim() ? Number(form.lat) : null, lng: form.lng.trim() ? Number(form.lng) : null });
+      if (saved !== false) {
+        try { window.localStorage.removeItem('oq-business-draft-v1'); } catch { /* ignore storage errors */ }
+      }
+    } finally { setBusy(false); }
   }
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="business-modal" role="dialog" aria-modal="true" aria-labelledby="business-form-title">
