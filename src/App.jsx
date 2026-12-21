@@ -3,7 +3,9 @@ import { MapView } from './components/MapView.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
 import { BusinessForm } from './components/BusinessForm.jsx';
 import { ResultsPanel } from './components/ResultsPanel.jsx';
+import { AuthScreen } from './components/AuthScreen.jsx';
 import { loadBusinesses, saveBusiness } from './lib/businesses.js';
+import { supabase } from './lib/supabase.js';
 import { categories } from './data.js';
 import './styles.css';
 
@@ -16,6 +18,29 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [userLocation, setUserLocation] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState(null);
+  const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(window.location.search).get('auth') === '1');
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (active && !error) setSession(data.session);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      setSession(nextSession);
+      if (event === 'SIGNED_IN' && nextSession) {
+        setAuthOpen(false);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('auth');
+        window.history.replaceState({}, '', url.toString());
+        setNotice('Login realizado com sucesso.');
+      }
+      if (event === 'SIGNED_OUT') setNotice('Você saiu da sua conta.');
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -47,6 +72,12 @@ export default function App() {
     }
   }
 
+  async function signOut() {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) setNotice('Não foi possível sair da conta: ' + error.message);
+  }
+
   function locate() {
     if (!navigator.geolocation) return setNotice('Este navegador não oferece localização.');
     navigator.geolocation.getCurrentPosition(
@@ -56,6 +87,13 @@ export default function App() {
     );
   }
 
+  if (authOpen && !session) return <AuthScreen onBack={() => {
+    setAuthOpen(false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('auth');
+    window.history.replaceState({}, '', url.toString());
+  }} />;
+
   return <div className="app-shell">
     <Sidebar businesses={businesses} category={category} onCategory={setCategory}
       query={query} onQuery={setQuery} onCreate={() => setFormOpen(true)} />
@@ -64,6 +102,8 @@ export default function App() {
         <div><span className="eyebrow">RADAR DE COMÉRCIO LOCAL</span><h1>Uberlândia <span>· MG</span></h1></div>
         <div className="topbar-actions"><span className="map-provider"><i /> OpenStreetMap</span>
           <button className="button button-quiet" onClick={locate}>Minha localização</button>
+          {session ? <div className="account-control"><span className="account-email">{session.user.email}</span><button className="button button-quiet" onClick={signOut}>Sair</button></div>
+            : <button className="button button-quiet" onClick={() => setAuthOpen(true)}>Entrar</button>}
           <button className="button button-primary" onClick={() => setFormOpen(true)}>Cadastrar empresa</button>
         </div>
       </header>
