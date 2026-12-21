@@ -23,10 +23,11 @@ export async function loadBusinesses() {
 }
 export async function saveBusiness(form) {
   if (supabase) {
+    const { data: { session } } = await supabase.auth.getSession();
     const { error } = await supabase.from('businesses').insert({
       name: form.name.trim(), category: form.category, category_label: form.categoryLabel,
       address: form.address.trim(), phone: form.phone.trim(), description: form.description.trim(),
-      lat: form.lat, lng: form.lng, status: 'pending', owner_id: null
+      lat: form.lat, lng: form.lng, status: 'pending', owner_id: session?.user?.id ?? null
     });
     if (error) throw error;
     return { ...form, id: crypto.randomUUID(), status: 'pending' };
