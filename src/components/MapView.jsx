@@ -4,6 +4,13 @@ import L from 'leaflet';
 
 const cityCenter = [-18.9186, -48.2772];
 const markerIcon = new L.DivIcon({ className: 'oq-marker-shell', html: '<span class="oq-marker"></span>', iconSize: [26, 34], iconAnchor: [13, 30] });
+const userLocationIcon = new L.DivIcon({
+  className: 'oq-user-location-shell',
+  html: '<span class="oq-user-location-pulse"></span><span class="oq-user-location-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" fill="#2878F0" stroke="#fff" stroke-width="1.7"/><circle cx="12" cy="10" r="2.7" fill="#fff"/></svg></span>',
+  iconSize: [44, 52],
+  iconAnchor: [22, 46],
+  popupAnchor: [0, -42]
+});
 const hasCoordinates = item => item.lat !== null && item.lat !== undefined && item.lat !== '' && item.lng !== null && item.lng !== undefined && item.lng !== '';
 const referenceZones = [
   { name: 'Centro', point: [-18.9186, -48.2772], radius: 900, level: 'high' },
@@ -44,7 +51,7 @@ export function MapView({ businesses, selected, userLocation, onSelect }) {
       {referenceZones.map(zone => <Circle key={zone.name} center={zone.point} radius={zone.radius} pathOptions={{ color: zone.level === 'high' ? '#e84a32' : '#f28b32', weight: 1.5, opacity: .65, fillColor: zone.level === 'high' ? '#e84a32' : '#f28b32', fillOpacity: .12, dashArray: '5 7' }}><Popup><b>{zone.name}</b><br/>Zona comercial ilustrativa. Não representa contagem verificada.</Popup></Circle>)}
       {clusters.map((cluster, index) => <Circle key={index} center={[cluster.lat, cluster.lng]} radius={Math.min(520, 140 + cluster.count * 65)} pathOptions={{ color: cluster.count >= 5 ? '#df382b' : '#f07828', weight: 1, opacity: .8, fillColor: cluster.count >= 5 ? '#df382b' : '#f07828', fillOpacity: .27 }}><Popup>{cluster.count} {cluster.count === 1 ? 'empresa' : 'empresas'} geolocalizadas</Popup></Circle>)}
       {locatedBusinesses.map(item => <Marker key={item.id} position={[Number(item.lat), Number(item.lng)]} icon={markerIcon} eventHandlers={{ click: () => onSelect(item) }}><Popup><b>{item.name}</b><br/>{item.categoryLabel}<br/>{item.address}</Popup></Marker>)}
-      {userLocation && <Marker position={userLocation}><Popup>Sua localização</Popup></Marker>}
+      {userLocation && <Marker position={userLocation} icon={userLocationIcon} zIndexOffset={1000}><Popup><b>Você está aqui</b><br/>Localização informada pelo GPS do seu dispositivo.</Popup></Marker>}
       <FitSelected selected={selected} userLocation={userLocation} />
     </MapContainer>
   </div>;
