@@ -4,6 +4,7 @@ import L from 'leaflet';
 
 const cityCenter = [-18.9186, -48.2772];
 const markerIcon = new L.DivIcon({ className: 'oq-marker-shell', html: '<span class="oq-marker"></span>', iconSize: [26, 34], iconAnchor: [13, 30] });
+const hasCoordinates = item => item.lat !== null && item.lat !== undefined && item.lat !== '' && item.lng !== null && item.lng !== undefined && item.lng !== '';
 const referenceZones = [
   { name: 'Centro', point: [-18.9186, -48.2772], radius: 900, level: 'high' },
   { name: 'Santa Mônica', point: [-18.912, -48.251], radius: 720, level: 'medium' },
@@ -14,14 +15,15 @@ const referenceZones = [
 ];
 function FitSelected({ selected, userLocation }) {
   const map = useMap();
-  if (selected?.lat && selected?.lng) map.setView([selected.lat, selected.lng], 15, { animate: true });
+  if (selected && hasCoordinates(selected)) map.setView([Number(selected.lat), Number(selected.lng)], 15, { animate: true });
   else if (userLocation) map.setView(userLocation, 14, { animate: true });
   return null;
 }
 function groupBusinesses(items) {
   const groups = [];
-  items.filter(item => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))).forEach(item => {
+  items.filter(hasCoordinates).forEach(item => {
     const lat = Number(item.lat), lng = Number(item.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
     let group = groups.find(entry => Math.hypot((entry.lat-lat)*111, (entry.lng-lng)*111*Math.cos(lat*Math.PI/180)) < .65);
     if (!group) groups.push(group = { lat, lng, count: 0 });
     group.lat = (group.lat * group.count + lat) / (group.count + 1);
@@ -31,14 +33,15 @@ function groupBusinesses(items) {
   return groups;
 }
 export function MapView({ businesses, selected, userLocation, onSelect }) {
-  const clusters = useMemo(() => groupBusinesses(businesses), [businesses]);
+  const locatedBusinesses = useMemo(() => businesses.filter(hasCoordinates), [businesses]);
+  const clusters = useMemo(() => groupBusinesses(locatedBusinesses), [locatedBusinesses]);
   return <div className="map-frame">
     <div className="map-legend"><b>INTENSIDADE</b><span><i className="legend-orange" /> Concentração</span><span><i className="legend-red" /> Maior concentração</span></div>
     <MapContainer center={cityCenter} zoom={12} scrollWheelZoom className="map-canvas">
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       {referenceZones.map(zone => <Circle key={zone.name} center={zone.point} radius={zone.radius} pathOptions={{ color: zone.level === 'high' ? '#e84a32' : '#f28b32', weight: 1.5, opacity: .65, fillColor: zone.level === 'high' ? '#e84a32' : '#f28b32', fillOpacity: .12, dashArray: '5 7' }}><Popup><b>{zone.name}</b><br/>Zona comercial ilustrativa. Não representa contagem verificada.</Popup></Circle>)}
       {clusters.map((cluster, index) => <Circle key={index} center={[cluster.lat, cluster.lng]} radius={Math.min(520, 140 + cluster.count * 65)} pathOptions={{ color: cluster.count >= 5 ? '#df382b' : '#f07828', weight: 1, opacity: .8, fillColor: cluster.count >= 5 ? '#df382b' : '#f07828', fillOpacity: .27 }}><Popup>{cluster.count} {cluster.count === 1 ? 'empresa' : 'empresas'} geolocalizadas</Popup></Circle>)}
-      {businesses.filter(item => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))).map(item => <Marker key={item.id} position={[Number(item.lat), Number(item.lng)]} icon={markerIcon} eventHandlers={{ click: () => onSelect(item) }}><Popup><b>{item.name}</b><br/>{item.categoryLabel}<br/>{item.address}</Popup></Marker>)}
+      {locatedBusinesses.map(item => <Marker key={item.id} position={[Number(item.lat), Number(item.lng)]} icon={markerIcon} eventHandlers={{ click: () => onSelect(item) }}><Popup><b>{item.name}</b><br/>{item.categoryLabel}<br/>{item.address}</Popup></Marker>)}
       {userLocation && <Marker position={userLocation}><Popup>Sua localização</Popup></Marker>}
       <FitSelected selected={selected} userLocation={userLocation} />
     </MapContainer>
