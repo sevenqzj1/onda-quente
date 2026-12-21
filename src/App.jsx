@@ -1,47 +1,81 @@
-import {useMemo,useState} from 'react'
-import {MapContainer,TileLayer,Marker,Popup,Circle,useMap} from 'react-leaflet'
-import L from 'leaflet'
-import {Search,Plus,LocateFixed,Store,Flame,X,MapPinned,ShieldCheck,Info} from 'lucide-react'
-import {categories} from './data'
-import 'leaflet/dist/leaflet.css'
-const center={lat:-18.9186,lng:-48.2772},ll=[center.lat,center.lng]
-const pin=new L.DivIcon({className:'oq-marker-wrap',html:'<span class="oq-marker"><span></span></span>',iconSize:[28,36],iconAnchor:[14,32]})
-const zones=[
- {name:'Centro',lat:-18.9186,lng:-48.2772,level:'alta',radius:950,description:'Região central e comércio tradicional.'},
- {name:'Santa Mônica',lat:-18.912,lng:-48.251,level:'media',radius:780,description:'Polo de comércio e serviços da zona leste.'},
- {name:'Tibery',lat:-18.904,lng:-48.263,level:'media',radius:700,description:'Área de comércio e serviços próxima ao setor leste.'},
- {name:'Luizote de Freitas',lat:-18.927,lng:-48.327,level:'media',radius:720,description:'Polo comercial de bairro na zona oeste.'},
- {name:'Presidente Roosevelt',lat:-18.884,lng:-48.276,level:'media',radius:700,description:'Área comercial de referência na zona norte.'},
- {name:'Umuarama',lat:-18.889,lng:-48.258,level:'baixa',radius:560,description:'Área de serviços e instituições.'}
-]
-function Recenter({position}){const map=useMap();if(position)map.setView(position,14,{animate:true});return null}
-function clustersOf(items){const groups=[];items.forEach(b=>{const g=groups.find(x=>Math.hypot((x.lat-b.lat)*111,(x.lng-b.lng)*111*Math.cos(b.lat*Math.PI/180))<.8);if(g){g.lat=(g.lat*g.count+b.lat)/(g.count+1);g.lng=(g.lng*g.count+b.lng)/(g.count+1);g.count++}else groups.push({lat:b.lat,lng:b.lng,count:1})});return groups}
-export default function App(){
- const [items,setItems]=useState(()=>{try{return JSON.parse(localStorage.getItem('oq-businesses')||'[]')}catch{return []}})
- const [q,setQ]=useState(''),[cat,setCat]=useState('todos'),[selectedId,setSelectedId]=useState(null),[showForm,setShowForm]=useState(false),[location,setLocation]=useState(null),[notice,setNotice]=useState('')
- const [form,setForm]=useState({name:'',category:'alimentacao',address:'',phone:'',description:''})
- const visible=useMemo(()=>items.filter(b=>(cat==='todos'||b.category===cat)&&(b.name+' '+b.address+' '+b.categoryLabel).toLowerCase().includes(q.toLowerCase())),[items,cat,q])
- const selected=items.find(b=>b.id===selectedId),clusters=useMemo(()=>clustersOf(visible),[visible])
- const locate=()=>{if(!navigator.geolocation)return setNotice('Localização não disponível neste navegador.');navigator.geolocation.getCurrentPosition(({coords})=>setLocation([coords.latitude,coords.longitude]),()=>setNotice('Permita o acesso à localização no navegador.'),{enableHighAccuracy:true,timeout:10000})}
- const submit=e=>{e.preventDefault();const item={...form,id:crypto.randomUUID(),categoryLabel:categories.find(c=>c.id===form.category)?.label||'Comércio',lat:center.lat,lng:center.lng,createdAt:new Date().toISOString()};const next=[...items,item];setItems(next);localStorage.setItem('oq-businesses',JSON.stringify(next));setSelectedId(item.id);setShowForm(false);setCat('todos');setQ('');setNotice('Cadastro salvo neste navegador. A posição é provisória; a geolocalização real será adicionada depois.');setForm({name:'',category:'alimentacao',address:'',phone:'',description:''})}
- return <div className="dashboard"><aside className="sidebar">
- <a className="brand" href="#"><span className="brand-symbol"><Flame size={21} fill="currentColor"/></span><span>onda<span className="brand-hot">quente</span><small>LOCAL BUSINESSES · UBERLÂNDIA</small></span></a>
- <div className="sidebar-intro"><span className="eyebrow"><i/> RADAR LOCAL</span><h1>Encontre o que<br/>está <em>por perto.</em></h1><p>Descubra empresas e serviços que movimentam Uberlândia.</p></div>
- <div className="search-box"><Search size={17}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar empresas..."/></div>
- <div className="category-heading"><span>CATEGORIAS</span><button onClick={()=>{setCat('todos');setQ('')}}>Limpar</button></div>
- <div className="category-list">{categories.map(({id,label,icon:Icon})=><button key={id} className={cat===id?'category-item active':'category-item'} onClick={()=>setCat(id)}><Icon size={16}/><span>{label}</span><b>{id==='todos'?items.length:items.filter(b=>b.category===id).length}</b></button>)}</div>
- <div className="sidebar-bottom"><div className="sidebar-stat"><span className="stat-icon"><Store size={17}/></span><span><b>{items.length} empresas cadastradas</b><small>neste navegador</small></span></div><button className="btn btn-primary full" onClick={()=>setShowForm(true)}><Plus size={17}/> Cadastrar empresa</button><p><ShieldCheck size={13}/> Fortalecendo o comércio local.</p></div></aside>
- <main className="map-workspace"><header className="map-header"><div><span className="eyebrow muted">EXPLORANDO A CIDADE</span><h2>Uberlândia, <em>MG</em></h2></div><div className="header-actions"><span className="map-status"><i/>OpenStreetMap · sem chave de API</span><button className="btn btn-outline" onClick={locate}><LocateFixed size={16}/> Minha localização</button><button className="btn btn-primary" onClick={()=>setShowForm(true)}><Plus size={17}/> Anunciar</button></div></header>
- <section className="map-area"><div className="map-overlay-top"><div className="map-pill"><span className="map-live-dot"/><b>ZONAS COMERCIAIS</b><span>Áreas de referência</span></div><div className="map-pill map-total"><Store size={15}/><b>{visible.length}</b><span>cadastros locais</span></div></div>
- <MapContainer center={ll} zoom={12} scrollWheelZoom className="map-canvas"><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
- {zones.map(z=><Circle key={z.name} center={[z.lat,z.lng]} radius={z.radius} pathOptions={{color:z.level==='alta'?'#ef4444':z.level==='media'?'#f97316':'#fbbf24',weight:2,opacity:.7,fillColor:z.level==='alta'?'#ef4444':z.level==='media'?'#f97316':'#fbbf24',fillOpacity:z.level==='alta'?.26:z.level==='media'?.2:.15}}><Popup><strong>{z.name}</strong><br/>Zona comercial de referência<br/><small>{z.description}</small><br/><em>Intensidade ilustrativa, não é contagem verificada.</em></Popup></Circle>)}
- {clusters.map((g,i)=><Circle key={'registered-'+i} center={[g.lat,g.lng]} radius={Math.max(160,Math.min(500,160+g.count*60))} pathOptions={{color:g.count>=5?'#dc2626':'#ea580c',weight:1,opacity:.65,fillColor:g.count>=5?'#dc2626':'#ea580c',fillOpacity:.32}}/> )}
- {visible.map(b=><Marker key={b.id} position={[b.lat,b.lng]} icon={pin} eventHandlers={{click:()=>setSelectedId(b.id)}}><Popup><b>{b.name}</b><br/>{b.categoryLabel}<br/>{b.address}</Popup></Marker>)}
- {location&&<Marker position={location}><Popup>Você está aqui</Popup></Marker>}<Recenter position={selected?[selected.lat,selected.lng]:null}/></MapContainer>
- <div className="heat-legend"><b>ÁREAS DE REFERÊNCIA</b><span><i className="heat-mid"/> Polo comercial</span><span><i className="heat-high"/> Centro</span></div><div className="map-attribution">© OpenStreetMap contributors</div></section>
- <div className="map-disclaimer"><Info size={14}/> As zonas coloridas são referências visuais aproximadas de áreas comerciais de Uberlândia. Não representam uma contagem real de empresas. O mapa de calor baseado em dados reais será calculado quando houver uma base de estabelecimentos geolocalizados.</div>
- <section className="map-bottom"><div className="bottom-title"><div><span className="eyebrow muted">RESULTADOS NA ÁREA</span><h3>{selected?selected.name:'Empresas cadastradas'}</h3></div><span className="result-count">{visible.length} encontrados</span></div>{selected?<div className="selected-detail"><span className="business-avatar"><Store size={21}/></span><div><b>{selected.name}</b><small>{selected.categoryLabel} · {selected.address}</small></div><button className="btn btn-outline" onClick={()=>setSelectedId(null)}>Ver todos</button></div>:visible.length?<div className="business-row">{visible.slice(0,5).map(b=><button key={b.id} className="business-tile" onClick={()=>setSelectedId(b.id)}><span className="business-avatar"><Store size={19}/></span><span><b>{b.name}</b><small>{b.categoryLabel}</small></span></button>)}</div>:<div className="empty-state"><div className="empty-icon"><MapPinned size={22}/></div><div><b>Nenhuma empresa cadastrada ainda</b><small>As zonas exibidas são referências comerciais, não empresas individuais.</small></div><button className="btn btn-outline" onClick={()=>setShowForm(true)}><Plus size={15}/> Cadastrar</button></div>}</section>
- <footer className="workspace-footer"><span>ONDA QUENTE <i>•</i> SEU COMÉRCIO NO RADAR</span><span>Mapa gratuito com OpenStreetMap.</span></footer></main>
- {notice&&<div className="notice" role="status">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
- {showForm&&<div className="modal-backdrop" onClick={()=>setShowForm(false)}><section className="business-modal" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setShowForm(false)}><X/></button><span className="eyebrow">CADASTRO DE ESTABELECIMENTO</span><h2>Coloque seu negócio no radar.</h2><p className="modal-intro">Preencha os dados para visualizar como sua empresa aparece na plataforma.</p><form onSubmit={submit}><label>Nome da empresa<input required maxLength="80" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Categoria<select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.filter(c=>c.id!=='todos').map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label><label>Endereço<input required maxLength="140" value={form.address} onChange={e=>setForm({...form,address:e.target.value})} placeholder="Rua, número, bairro"/></label><label>WhatsApp ou telefone<input value={form.phone} maxLength="24" onChange={e=>setForm({...form,phone:e.target.value})}/></label><label>Descrição<textarea maxLength="240" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><div className="form-note"><ShieldCheck size={15}/> Protótipo: cadastro salvo somente neste navegador e coordenada provisória no centro da cidade. A publicação compartilhada e a posição exata virão com o banco de dados.</div><button className="btn btn-primary full" type="submit">Salvar cadastro</button></form></section></div>}</div>
+import { useEffect, useMemo, useState } from 'react';
+import { MapView } from './components/MapView.jsx';
+import { Sidebar } from './components/Sidebar.jsx';
+import { BusinessForm } from './components/BusinessForm.jsx';
+import { ResultsPanel } from './components/ResultsPanel.jsx';
+import { loadBusinesses, saveBusiness } from './lib/businesses.js';
+import { categories } from './data.js';
+import './styles.css';
+
+export default function App() {
+  const [businesses, setBusinesses] = useState([]);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('todos');
+  const [selectedId, setSelectedId] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [userLocation, setUserLocation] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    loadBusinesses().then(data => { if (active) setBusinesses(data); })
+      .catch(() => { if (active) setNotice('Não foi possível carregar os cadastros.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const visible = useMemo(() => businesses.filter(item =>
+    (category === 'todos' || item.category === category) &&
+    [item.name, item.address, item.categoryLabel].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
+  ), [businesses, category, query]);
+  const selected = businesses.find(item => item.id === selectedId) || null;
+
+  async function handleSubmit(form) {
+    try {
+      const saved = await saveBusiness(form);
+      setBusinesses(current => [saved, ...current]);
+      setSelectedId(saved.id);
+      setCategory('todos');
+      setQuery('');
+      setFormOpen(false);
+      setNotice(saved.status === 'pending'
+        ? 'Cadastro enviado para análise. Ele aparecerá publicamente após aprovação.'
+        : 'Cadastro salvo neste navegador. Para compartilhar com todos, conecte o banco de dados.');
+    } catch (error) {
+      setNotice(error.message || 'Não foi possível salvar o cadastro.');
+    }
+  }
+
+  function locate() {
+    if (!navigator.geolocation) return setNotice('Este navegador não oferece localização.');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => setUserLocation([coords.latitude, coords.longitude]),
+      () => setNotice('Permita o acesso à localização para centralizar o mapa.'),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }
+
+  return <div className="app-shell">
+    <Sidebar businesses={businesses} category={category} onCategory={setCategory}
+      query={query} onQuery={setQuery} onCreate={() => setFormOpen(true)} />
+    <main className="main-content">
+      <header className="topbar">
+        <div><span className="eyebrow">RADAR DE COMÉRCIO LOCAL</span><h1>Uberlândia <span>· MG</span></h1></div>
+        <div className="topbar-actions"><span className="map-provider"><i /> OpenStreetMap</span>
+          <button className="button button-quiet" onClick={locate}>Minha localização</button>
+          <button className="button button-primary" onClick={() => setFormOpen(true)}>Cadastrar empresa</button>
+        </div>
+      </header>
+      <section className="map-section" aria-label="Mapa de empresas em Uberlândia">
+        <div className="map-heading"><span>MAPA DA CIDADE</span><span>{visible.length} {visible.length === 1 ? 'resultado' : 'resultados'}</span></div>
+        <MapView businesses={visible} selected={selected} userLocation={userLocation} onSelect={item => setSelectedId(item.id)} />
+      </section>
+      <p className="data-note"><strong>Sobre as zonas:</strong> os círculos de referência são ilustrativos. A intensidade real do mapa é calculada somente com empresas que possuem coordenadas verificadas.</p>
+      <ResultsPanel businesses={visible} selected={selected} loading={loading} onSelect={item => setSelectedId(item.id)} onClear={() => setSelectedId(null)} onCreate={() => setFormOpen(true)} />
+      <footer className="footer"><span>ONDA QUENTE <i>·</i> SEU COMÉRCIO NO RADAR</span><span>Mapa gratuito · OpenStreetMap</span></footer>
+    </main>
+    {notice && <div className="toast" role="status" aria-live="polite">{notice}<button aria-label="Fechar aviso" onClick={() => setNotice('')}>×</button></div>}
+    {formOpen && <BusinessForm onClose={() => setFormOpen(false)} onSubmit={handleSubmit} />}
+  </div>;
 }
