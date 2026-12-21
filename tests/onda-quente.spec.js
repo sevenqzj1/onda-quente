@@ -4,6 +4,8 @@ test('carrega painel e mapa sem erros de JavaScript ou assets locais', async ({ 
   const errors = [];
   const failedLocalResponses = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('requestfailed', request => { if (request.url().startsWith('http://127.0.0.1:4173')) failedLocalResponses.push(request.url()); });
   page.on('response', response => {
     if (response.url().startsWith('http://127.0.0.1:4173') && response.status() >= 400) {
       failedLocalResponses.push(`${response.status()} ${response.url()}`);
