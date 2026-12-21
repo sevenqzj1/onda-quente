@@ -104,7 +104,7 @@ export default function App() {
   if (authOpen && !session) return <AuthScreen onBack={() => {
     setAuthOpen(false);
     const url = new URL(window.location.href);
-    url.searchParams.delete('auth');
+    url.searchParams.set('auth', '0');
     window.history.replaceState({}, '', url.toString());
   }} />;
 
