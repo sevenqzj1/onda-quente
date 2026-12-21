@@ -1,152 +1,229 @@
-import { useEffect, useMemo, useState } from 'react';
-import { MapView } from './components/MapView.jsx';
-import { Sidebar } from './components/Sidebar.jsx';
-import { BusinessForm } from './components/BusinessForm.jsx';
-import { ResultsPanel } from './components/ResultsPanel.jsx';
-import { AuthScreen } from './components/AuthScreen.jsx';
-import { loadBusinesses, saveBusiness } from './lib/businesses.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity, BarChart3, LayoutDashboard, LogOut, MapPinned, Plus, ShoppingCart, Users
+} from 'lucide-react';
 import { supabase } from './lib/supabase.js';
-import { categories } from './data.js';
+import { loadCrmData, removeClient, removeSale, saveClient, saveSale } from './lib/crm.js';
+import { AuthScreen } from './components/AuthScreen.jsx';
+import { ClientForm } from './components/ClientForm.jsx';
+import { SaleForm } from './components/SaleForm.jsx';
+import { Dashboard } from './components/Dashboard.jsx';
+import { ClientsPage } from './components/ClientsPage.jsx';
+import { SalesPage } from './components/SalesPage.jsx';
+import { MapView } from './components/MapView.jsx';
 import './styles.css';
 
+const pages = {
+  dashboard: { label: 'Dashboard', title: 'Visão geral' },
+  clients: { label: 'Clientes', title: 'Gerenciamento de clientes' },
+  sales: { label: 'Vendas', title: 'Gerenciamento de vendas' },
+  map: { label: 'Mapa de clientes', title: 'Mapa de concentração' }
+};
+
+const navigation = [
+  { id: 'dashboard', icon: LayoutDashboard },
+  { id: 'clients', icon: Users },
+  { id: 'sales', icon: ShoppingCart },
+  { id: 'map', icon: MapPinned }
+];
+
 export default function App() {
-  const [businesses, setBusinesses] = useState([]);
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('todos');
-  const [selectedId, setSelectedId] = useState(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [userLocation, setUserLocation] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null);
-  const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(window.location.search).get('auth') !== '0');
-  const [cookieChoice, setCookieChoice] = useState(() => {
-    try { return window.localStorage.getItem('oq-cookie-consent-v1'); } catch { return null; }
-  });
+  const [authChecking, setAuthChecking] = useState(true);
+  const [clients, setClients] = useState([]);
+  const [sales, setSales] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState('dashboard');
+  const [clientModal, setClientModal] = useState(null);
+  const [saleModal, setSaleModal] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [dataError, setDataError] = useState('');
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setAuthChecking(false);
+      return undefined;
+    }
     let active = true;
     supabase.auth.getSession().then(({ data, error }) => {
-      if (active && !error) setSession(data.session);
+      if (!active) return;
+      if (!error) setSession(data.session);
+      setAuthChecking(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
       setSession(nextSession);
-      if (event === 'SIGNED_IN' && nextSession) {
-        setAuthOpen(false);
-        const url = new URL(window.location.href);
-        url.searchParams.delete('auth');
-        window.history.replaceState({}, '', url.toString());
-        setNotice('Login realizado com sucesso.');
+      setAuthChecking(false);
+      if (event === 'SIGNED_IN') setNotice('Acesso realizado com sucesso.');
+      if (event === 'SIGNED_OUT') {
+        setClients([]);
+        setSales([]);
+        setPage('dashboard');
       }
-      if (event === 'SIGNED_OUT') setNotice('Você saiu da sua conta.');
     });
-    return () => { active = false; listener.subscription.unsubscribe(); };
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
+
+  const refresh = useCallback(async () => {
+    if (!session?.user?.id) return;
+    setLoading(true);
+    setDataError('');
+    try {
+      const data = await loadCrmData();
+      setClients(data.clients);
+      setSales(data.sales);
+    } catch (error) {
+      setDataError(error.message || 'Não foi possível carregar os dados comerciais.');
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.user?.id]);
 
   useEffect(() => {
-    let active = true;
-    loadBusinesses().then(data => { if (active) setBusinesses(data); })
-      .catch(() => { if (active) setNotice('Não foi possível carregar os cadastros.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+    if (session?.user?.id) refresh();
+  }, [session?.user?.id, refresh]);
 
-  const visible = useMemo(() => businesses.filter(item =>
-    (category === 'todos' || item.category === category) &&
-    [item.name, item.address, item.categoryLabel].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
-  ), [businesses, category, query]);
-  const selected = businesses.find(item => item.id === selectedId) || null;
-
-  function openBusinessForm() {
-    if (!session) {
-      setAuthOpen(true);
-      setNotice('Entre com sua conta Google para cadastrar uma empresa.');
-      return;
-    }
-    setFormOpen(true);
+  function openNewClient() {
+    setClientModal({ client: null });
   }
 
-  async function handleSubmit(form) {
-    if (!session) {
-      setAuthOpen(true);
-      setNotice('Entre com sua conta Google antes de enviar um cadastro.');
+  function openEditClient(client) {
+    setClientModal({ client });
+  }
+
+  function openNewSale(clientId = null) {
+    if (!clients.length) {
+      setPage('clients');
+      setNotice('Cadastre um cliente antes de registrar uma venda.');
       return;
     }
+    setSaleModal({ sale: null, clientId });
+  }
+
+  function openEditSale(sale) {
+    setSaleModal({ sale, clientId: sale.client_id });
+  }
+
+  async function handleClientSave(values) {
+    setSaving(true);
     try {
-      const saved = await saveBusiness(form);
-      if (saved.status === 'local') setBusinesses(current => [saved, ...current]);
-      setSelectedId(saved.status === 'local' ? saved.id : null);
-      setCategory('todos');
-      setQuery('');
-      setFormOpen(false);
-      setNotice(saved.status === 'pending'
-        ? 'Cadastro enviado para análise. Ele aparecerá publicamente após aprovação.'
-        : 'Cadastro salvo neste navegador. Para compartilhar com todos, conecte o banco de dados.');
-      return true;
+      await saveClient(values, clientModal?.client?.id || null);
+      await refresh();
+      setClientModal(null);
+      setNotice(clientModal?.client ? 'Cliente atualizado.' : 'Cliente cadastrado com sucesso.');
     } catch (error) {
-      setNotice(error.message || 'Não foi possível salvar o cadastro.');
-      return false;
+      setNotice(error.message || 'Não foi possível salvar o cliente.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaleSave(values) {
+    setSaving(true);
+    try {
+      await saveSale(values, saleModal?.sale?.id || null);
+      await refresh();
+      setSaleModal(null);
+      setNotice(saleModal?.sale ? 'Venda atualizada.' : 'Venda registrada com sucesso.');
+    } catch (error) {
+      setNotice(error.message || 'Não foi possível salvar a venda.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleClientDelete(client) {
+    const count = sales.filter(sale => sale.client_id === client.id).length;
+    const detail = count ? ' Isso também excluirá ' + count + (count === 1 ? ' venda vinculada.' : ' vendas vinculadas.') : '';
+    if (!window.confirm('Excluir o cliente ' + client.name + '?' + detail + ' Esta ação não pode ser desfeita.')) return;
+    try {
+      await removeClient(client.id);
+      await refresh();
+      setNotice('Cliente removido.');
+    } catch (error) {
+      setNotice(error.message || 'Não foi possível excluir o cliente.');
+    }
+  }
+
+  async function handleSaleDelete(sale) {
+    if (!window.confirm('Excluir este registro de venda? Esta ação não pode ser desfeita.')) return;
+    try {
+      await removeSale(sale.id);
+      await refresh();
+      setNotice('Venda removida.');
+    } catch (error) {
+      setNotice(error.message || 'Não foi possível excluir a venda.');
     }
   }
 
   async function signOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
-    if (error) setNotice('Não foi possível sair da conta: ' + error.message);
+    if (error) setNotice('Não foi possível sair: ' + error.message);
   }
 
-  function locate() {
-    if (!navigator.geolocation) return setNotice('Este navegador não oferece localização.');
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setUserLocation([coords.latitude, coords.longitude]),
-      () => setNotice('Permita o acesso à localização para centralizar o mapa.'),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
+  function selectMapClient(client) {
+    setPage('clients');
+    setNotice('Cliente selecionado: ' + client.name);
   }
 
-  if (authOpen && !session) return <AuthScreen onBack={() => {
-    setAuthOpen(false);
-    const url = new URL(window.location.href);
-    url.searchParams.set('auth', '0');
-    window.history.replaceState({}, '', url.toString());
-  }} />;
-
-  function chooseCookies(choice) {
-    try { window.localStorage.setItem('oq-cookie-consent-v1', choice); } catch { /* consent remains usable for this session */ }
-    setCookieChoice(choice);
+  if (authChecking) {
+    return <main className="auth-loading"><Activity size={24}/><span>Verificando acesso seguro…</span></main>;
   }
 
-  return <div className="app-shell">
-    <Sidebar businesses={businesses} category={category} onCategory={setCategory}
-      query={query} onQuery={setQuery} onCreate={openBusinessForm} />
-    <main className="main-content">
-      <header className="topbar">
-        <div><span className="eyebrow">RADAR DE COMÉRCIO LOCAL</span><h1>Uberlândia <span>· MG</span></h1></div>
-        <div className="topbar-actions"><span className="map-provider"><i /> OpenStreetMap</span>
-          <button className="button button-quiet" onClick={locate}>Minha localização</button>
-          {session ? <div className="account-control"><span className="account-email">{session.user.email}</span><button className="button button-quiet" onClick={signOut}>Sair</button></div>
-            : <button className="button button-quiet" onClick={() => setAuthOpen(true)}>Entrar</button>}
-          <button className="button button-primary" onClick={openBusinessForm}>Cadastrar empresa</button>
-        </div>
-      </header>
-      <section className="map-section" aria-label="Mapa de empresas em Uberlândia">
-        <div className="map-heading"><span>MAPA DA CIDADE</span><span>{visible.length} {visible.length === 1 ? 'resultado' : 'resultados'}</span></div>
-        <MapView businesses={businesses} selected={selected} userLocation={userLocation} onSelect={item => setSelectedId(item.id)} />
-      </section>
-      <p className="data-note"><strong>Sobre as regiões:</strong> a densidade é calculada com base nos estabelecimentos aprovados que possuem localização marcada no cadastro.</p>
-      <ResultsPanel businesses={visible} selected={selected} loading={loading} onSelect={item => setSelectedId(item.id)} onClear={() => setSelectedId(null)} onCreate={openBusinessForm} />
-      <footer className="footer"><span>ONDA QUENTE <i>·</i> SEU COMÉRCIO NO RADAR</span><span>Mapa gratuito · OpenStreetMap</span></footer>
-    </main>
-    {notice && <div className="toast" role="status" aria-live="polite">{notice}<button aria-label="Fechar aviso" onClick={() => setNotice('')}>×</button></div>}
-    {formOpen && <BusinessForm onClose={() => setFormOpen(false)} onSubmit={handleSubmit} />}
-    {!cookieChoice && <section className="cookie-banner" role="dialog" aria-label="Preferências de cookies">
-      <div className="cookie-copy"><strong>Este site utiliza cookies</strong><p>Usamos armazenamento essencial para manter sua sessão e salvar temporariamente o formulário de cadastro neste dispositivo. Você pode aceitar todos ou permitir somente o essencial. Não usamos cookies de publicidade.</p></div>
-      <div className="cookie-actions">
-        <button className="button button-quiet" onClick={() => chooseCookies('essential')}>Somente essenciais</button>
-        <button className="button button-primary" onClick={() => chooseCookies('all')}>Aceitar cookies</button>
+  if (!session) return <AuthScreen/>;
+
+  const currentPage = pages[page] || pages.dashboard;
+
+  return <div className="crm-shell">
+    <aside className="crm-sidebar">
+      <a className="brand crm-brand" href="/" aria-label="Onda Quente, início">
+        <img className="brand-logo" src="/onda-quente-logo.svg" alt=""/>
+        <span>onda<span>quente</span><small>CRM · GESTÃO DE VENDAS</small></span>
+      </a>
+      <div className="crm-sidebar-intro"><span className="eyebrow">CENTRO DE COMANDO</span><h2>Controle seu crescimento.</h2><p>Clientes, vendas e inteligência geográfica em um só painel.</p></div>
+      <span className="crm-nav-label">MENU PRINCIPAL</span>
+      <nav className="crm-nav" aria-label="Navegação principal">
+        {navigation.map(({ id, icon: Icon }) => <button key={id} className={page === id ? 'crm-nav-item active' : 'crm-nav-item'} onClick={() => setPage(id)} aria-current={page === id ? 'page' : undefined}>
+          <Icon size={17}/><span>{pages[id].label}</span>
+          {id === 'clients' && <small>{clients.length}</small>}
+          {id === 'sales' && <small>{sales.length}</small>}
+        </button>)}
+      </nav>
+      <div className="crm-sidebar-bottom">
+        <div className="crm-user-card"><span className="crm-user-avatar">{(session.user.email || 'U').slice(0, 1).toUpperCase()}</span><div><b>{session.user.user_metadata?.full_name || 'Sua conta'}</b><small>{session.user.email}</small></div></div>
+        <button className="crm-logout" onClick={signOut}><LogOut size={16}/> Sair da conta</button>
+        <small className="crm-version">ONDA QUENTE · CRM DE VENDAS</small>
       </div>
-    </section>}
+    </aside>
+
+    <main className="crm-main">
+      <header className="crm-topbar">
+        <div><span className="eyebrow">GERENCIAMENTO COMERCIAL</span><h1>{currentPage.title}</h1></div>
+        <div className="crm-top-actions"><span className="crm-top-date">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(new Date())}</span><button className="button button-primary" onClick={() => openNewSale()}><Plus size={16}/> Nova venda</button></div>
+      </header>
+
+      {dataError && <div className="crm-alert" role="alert">{dataError}<button onClick={refresh}>Tentar novamente</button></div>}
+      {loading && !clients.length && !sales.length ? <div className="crm-loading"><Activity size={22}/>Carregando dados comerciais…</div> : <>
+        {page === 'dashboard' && <Dashboard clients={clients} sales={sales} onNavigate={setPage} onNewClient={openNewClient} onNewSale={() => openNewSale()} onSelectClient={selectMapClient}/>}
+        {page === 'clients' && <ClientsPage clients={clients} sales={sales} onCreate={openNewClient} onEdit={openEditClient} onDelete={handleClientDelete} onNewSale={openNewSale}/>}
+        {page === 'sales' && <SalesPage clients={clients} sales={sales} onCreate={() => openNewSale()} onEdit={openEditSale} onDelete={handleSaleDelete}/>}
+        {page === 'map' && <section className="page-content map-page-content">
+          <div className="page-title-row"><div><span className="eyebrow">INTELIGÊNCIA GEOGRÁFICA</span><h2>Mapa de clientes convertidos</h2><p>As regiões ficam mais quentes conforme aumenta a concentração de clientes com vendas concluídas.</p></div></div>
+          <MapView clients={clients} sales={sales} onSelect={selectMapClient}/>
+          <div className="map-page-legend-note"><span><i className="legend-cold"/> Baixa presença</span><span><i className="legend-orange"/> Concentração média</span><span><i className="legend-red"/> Alta concentração</span><p>O mapa considera apenas clientes com pelo menos uma venda concluída e coordenadas cadastradas. Regiões frias indicam poucos ou nenhum cliente convertido na base, não ausência de procura no mercado.</p></div>
+        </section>}
+      </>}
+
+      <footer className="crm-footer"><span>ONDA QUENTE <i>·</i> CRM DE VENDAS</span><span>Dados privados da sua conta</span></footer>
+    </main>
+
+    {clientModal && <ClientForm key={clientModal.client?.id || 'new-client'} initialValue={clientModal.client} onClose={() => !saving && setClientModal(null)} onSave={handleClientSave} busy={saving}/>}
+    {saleModal && <SaleForm key={saleModal.sale?.id || 'new-sale'} clients={clients} initialValue={saleModal.sale} presetClientId={saleModal.clientId} onClose={() => !saving && setSaleModal(null)} onSave={handleSaleSave} busy={saving}/>}
+    {notice && <div className="toast crm-toast" role="status" aria-live="polite">{notice}<button aria-label="Fechar aviso" onClick={() => setNotice('')}>×</button></div>}
   </div>;
 }
