@@ -33,6 +33,7 @@ export function ClientForm({ initialValue, onClose, onSave, busy }) {
   }, []);
 
   function update(key, value) {
+    setError('');
     if (key === 'address') {
       addressEditedRef.current = true;
       setAddressStatus('edited');
