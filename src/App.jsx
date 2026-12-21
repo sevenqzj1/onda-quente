@@ -133,7 +133,7 @@ export default function App() {
       </header>
       <section className="map-section" aria-label="Mapa de empresas em Uberlândia">
         <div className="map-heading"><span>MAPA DA CIDADE</span><span>{visible.length} {visible.length === 1 ? 'resultado' : 'resultados'}</span></div>
-        <MapView businesses={visible} selected={selected} userLocation={userLocation} onSelect={item => setSelectedId(item.id)} />
+        <MapView businesses={businesses} selected={selected} userLocation={userLocation} onSelect={item => setSelectedId(item.id)} />
       </section>
       <p className="data-note"><strong>Sobre as zonas:</strong> os círculos de referência são ilustrativos. A intensidade real do mapa é calculada somente com empresas que possuem coordenadas verificadas.</p>
       <ResultsPanel businesses={visible} selected={selected} loading={loading} onSelect={item => setSelectedId(item.id)} onClear={() => setSelectedId(null)} onCreate={openBusinessForm} />
