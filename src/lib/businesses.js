@@ -7,7 +7,9 @@ function readLocal() {
 }
 export async function loadBusinesses() {
   if (supabase) {
-    const { data, error } = await supabase.from('businesses').select('id,name,category,category_label,address,phone,description,lat,lng,status').eq('status', 'approved').order('created_at', { ascending: false });
+    const { data, error } = await supabase.from('businesses')
+      .select('id,name,category,category_label,address,phone,description,lat,lng,status')
+      .eq('status', 'approved').order('created_at', { ascending: false });
     if (error) throw error;
     return (data || []).map(row => ({ ...row, categoryLabel: row.category_label }));
   }
@@ -15,13 +17,13 @@ export async function loadBusinesses() {
 }
 export async function saveBusiness(form) {
   if (supabase) {
-    const { data, error } = await supabase.from('businesses').insert({
+    const { error } = await supabase.from('businesses').insert({
       name: form.name.trim(), category: form.category, category_label: form.categoryLabel,
       address: form.address.trim(), phone: form.phone.trim(), description: form.description.trim(),
-      lat: form.lat, lng: form.lng, status: 'pending'
-    }).select('id,name,category,category_label,address,phone,description,lat,lng,status').single();
+      lat: form.lat, lng: form.lng, status: 'pending', owner_id: null
+    });
     if (error) throw error;
-    return { ...data, categoryLabel: data.category_label };
+    return { ...form, id: crypto.randomUUID(), status: 'pending' };
   }
   const item = { ...form, id: crypto.randomUUID(), status: 'local', createdAt: new Date().toISOString() };
   const next = [item, ...readLocal()];
