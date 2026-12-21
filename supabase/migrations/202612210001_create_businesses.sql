@@ -38,6 +38,12 @@ create policy "Signed-in users can submit pending businesses"
     and owner_id = (select auth.uid())
   );
 
+-- Permite envio sem conta, mas mantém a empresa invisível até aprovação administrativa.
+drop policy if exists "Visitors can submit pending businesses" on public.businesses;
+create policy "Visitors can submit pending businesses"
+  on public.businesses for insert to anon
+  with check (status = 'pending' and owner_id is null);
+
 drop policy if exists "Owners can view their submissions" on public.businesses;
 create policy "Owners can view their submissions"
   on public.businesses for select to authenticated
