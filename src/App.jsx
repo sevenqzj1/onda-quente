@@ -19,7 +19,7 @@ export default function App() {
   const [userLocation, setUserLocation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null);
-  const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(window.location.search).get('auth') === '1');
+  const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(window.location.search).get('auth') !== '0');
 
   useEffect(() => {
     if (!supabase) return;
@@ -56,7 +56,7 @@ export default function App() {
   ), [businesses, category, query]);
   const selected = businesses.find(item => item.id === selectedId) || null;
 
-  async function handleSubmit(form) {
+  function openBusinessForm() {\n    if (!session) {\n      setAuthOpen(true);\n      setNotice('Entre com sua conta Google para cadastrar uma empresa.');\n      return;\n    }\n    setFormOpen(true);\n  }\n\n  async function handleSubmit(form) {\n    if (!session) {\n      setAuthOpen(true);\n      setNotice('Entre com sua conta Google antes de enviar um cadastro.');\n      return;\n    }
     try {
       const saved = await saveBusiness(form);
       if (saved.status === 'local') setBusinesses(current => [saved, ...current]);
@@ -96,7 +96,7 @@ export default function App() {
 
   return <div className="app-shell">
     <Sidebar businesses={businesses} category={category} onCategory={setCategory}
-      query={query} onQuery={setQuery} onCreate={() => setFormOpen(true)} />
+      query={query} onQuery={setQuery} onCreate={openBusinessForm} />
     <main className="main-content">
       <header className="topbar">
         <div><span className="eyebrow">RADAR DE COMÉRCIO LOCAL</span><h1>Uberlândia <span>· MG</span></h1></div>
@@ -104,7 +104,7 @@ export default function App() {
           <button className="button button-quiet" onClick={locate}>Minha localização</button>
           {session ? <div className="account-control"><span className="account-email">{session.user.email}</span><button className="button button-quiet" onClick={signOut}>Sair</button></div>
             : <button className="button button-quiet" onClick={() => setAuthOpen(true)}>Entrar</button>}
-          <button className="button button-primary" onClick={() => setFormOpen(true)}>Cadastrar empresa</button>
+          <button className="button button-primary" onClick={openBusinessForm}>Cadastrar empresa</button>
         </div>
       </header>
       <section className="map-section" aria-label="Mapa de empresas em Uberlândia">
@@ -112,7 +112,7 @@ export default function App() {
         <MapView businesses={visible} selected={selected} userLocation={userLocation} onSelect={item => setSelectedId(item.id)} />
       </section>
       <p className="data-note"><strong>Sobre as zonas:</strong> os círculos de referência são ilustrativos. A intensidade real do mapa é calculada somente com empresas que possuem coordenadas verificadas.</p>
-      <ResultsPanel businesses={visible} selected={selected} loading={loading} onSelect={item => setSelectedId(item.id)} onClear={() => setSelectedId(null)} onCreate={() => setFormOpen(true)} />
+      <ResultsPanel businesses={visible} selected={selected} loading={loading} onSelect={item => setSelectedId(item.id)} onClear={() => setSelectedId(null)} onCreate={openBusinessForm} />
       <footer className="footer"><span>ONDA QUENTE <i>·</i> SEU COMÉRCIO NO RADAR</span><span>Mapa gratuito · OpenStreetMap</span></footer>
     </main>
     {notice && <div className="toast" role="status" aria-live="polite">{notice}<button aria-label="Fechar aviso" onClick={() => setNotice('')}>×</button></div>}
