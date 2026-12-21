@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 
@@ -15,8 +15,10 @@ const referenceZones = [
 ];
 function FitSelected({ selected, userLocation }) {
   const map = useMap();
-  if (selected && hasCoordinates(selected)) map.setView([Number(selected.lat), Number(selected.lng)], 15, { animate: true });
-  else if (userLocation) map.setView(userLocation, 14, { animate: true });
+  useEffect(() => {
+    if (selected && hasCoordinates(selected)) map.setView([Number(selected.lat), Number(selected.lng)], 15, { animate: true });
+    else if (userLocation) map.setView(userLocation, 14, { animate: true });
+  }, [map, selected?.id, selected?.lat, selected?.lng, userLocation]);
   return null;
 }
 function groupBusinesses(items) {
