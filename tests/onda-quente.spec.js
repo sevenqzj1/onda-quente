@@ -27,7 +27,7 @@ test('abre, valida e envia o formulário de cadastro local', async ({ page }) =>
   await page.getByLabel('Nome da empresa').fill('Comércio de Teste');
   await page.getByLabel('Endereço completo').fill('Praça Tubal Vilela, Centro, Uberlândia - MG');
   await page.getByRole('button', { name: 'Enviar cadastro' }).click();
-  await expect(page.getByText('Comércio de Teste')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Comércio de Teste' })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('salvo neste navegador');
 });
 
