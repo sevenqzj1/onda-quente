@@ -20,6 +20,9 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null);
   const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(window.location.search).get('auth') !== '0');
+  const [cookieChoice, setCookieChoice] = useState(() => {
+    try { return window.localStorage.getItem('oq-cookie-consent-v1'); } catch { return null; }
+  });
 
   useEffect(() => {
     if (!supabase) return;
@@ -81,8 +84,10 @@ export default function App() {
       setNotice(saved.status === 'pending'
         ? 'Cadastro enviado para análise. Ele aparecerá publicamente após aprovação.'
         : 'Cadastro salvo neste navegador. Para compartilhar com todos, conecte o banco de dados.');
+      return true;
     } catch (error) {
       setNotice(error.message || 'Não foi possível salvar o cadastro.');
+      return false;
     }
   }
 
@@ -108,6 +113,11 @@ export default function App() {
     window.history.replaceState({}, '', url.toString());
   }} />;
 
+  function chooseCookies(choice) {
+    try { window.localStorage.setItem('oq-cookie-consent-v1', choice); } catch { /* consent remains usable for this session */ }
+    setCookieChoice(choice);
+  }
+
   return <div className="app-shell">
     <Sidebar businesses={businesses} category={category} onCategory={setCategory}
       query={query} onQuery={setQuery} onCreate={openBusinessForm} />
@@ -131,5 +141,12 @@ export default function App() {
     </main>
     {notice && <div className="toast" role="status" aria-live="polite">{notice}<button aria-label="Fechar aviso" onClick={() => setNotice('')}>×</button></div>}
     {formOpen && <BusinessForm onClose={() => setFormOpen(false)} onSubmit={handleSubmit} />}
+    {!cookieChoice && <section className="cookie-banner" role="dialog" aria-label="Preferências de cookies">
+      <div className="cookie-copy"><strong>Este site utiliza cookies</strong><p>Usamos armazenamento essencial para manter sua sessão e salvar temporariamente o formulário de cadastro neste dispositivo. Você pode aceitar todos ou permitir somente o essencial. Não usamos cookies de publicidade.</p></div>
+      <div className="cookie-actions">
+        <button className="button button-quiet" onClick={() => chooseCookies('essential')}>Somente essenciais</button>
+        <button className="button button-primary" onClick={() => chooseCookies('all')}>Aceitar cookies</button>
+      </div>
+    </section>}
   </div>;
 }
