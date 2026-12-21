@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, MapPin, ShieldCheck, CheckCircle2, Navigation } from 'lucide-react';
+import { X, ShieldCheck, CheckCircle2, Navigation } from 'lucide-react';
 import { LocationPicker } from './LocationPicker.jsx';
 import { categories } from '../data.js';
 
