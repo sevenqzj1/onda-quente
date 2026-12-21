@@ -7,9 +7,19 @@ export function BusinessForm({ onClose, onSubmit }) {
   const [form, setForm] = useState({ name: '', category: 'alimentacao', address: '', phone: '', description: '', lat: '', lng: '' });
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [formError, setFormError] = useState('');
   function update(key, value) { setForm(current => ({ ...current, [key]: value })); }
   async function submit(event) {
     event.preventDefault();
+    const hasLat = form.lat.trim() !== '', hasLng = form.lng.trim() !== '';
+    if (hasLat !== hasLng) { setFormError('Informe latitude e longitude juntas, ou marque a posição no mapa.'); return; }
+    if (hasLat) {
+      const lat = Number(form.lat), lng = Number(form.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        setFormError('As coordenadas informadas não são válidas.'); return;
+      }
+    }
+    setFormError('');
     setBusy(true);
     const categoryLabel = categories.find(item => item.id === form.category)?.label || 'Comércio';
     try { await onSubmit({ ...form, categoryLabel, lat: form.lat.trim() ? Number(form.lat) : null, lng: form.lng.trim() ? Number(form.lng) : null }); }
@@ -30,6 +40,7 @@ export function BusinessForm({ onClose, onSubmit }) {
         <label>Descrição<textarea maxLength="240" value={form.description} onChange={e => update('description', e.target.value)} /></label>
         <div className="form-note"><MapPin size={15} /><span>Marque a posição no mapa ou informe as coordenadas. Sem posição, o cadastro não entra no mapa de calor.</span></div>
         <div className="form-note"><ShieldCheck size={15} /><span>Os cadastros enviados ao banco de dados serão publicados somente após aprovação.</span></div>
+        {formError && <p className="form-error" role="alert">{formError}</p>}
         <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Salvando…' : 'Enviar cadastro'}</button>
       </form>
     </section>
