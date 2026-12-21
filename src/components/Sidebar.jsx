@@ -1,9 +1,9 @@
-import { Search, Flame, Plus, Store } from 'lucide-react';
+import { Search, Plus, Store } from 'lucide-react';
 import { categories } from '../data.js';
 
 export function Sidebar({ businesses, category, onCategory, query, onQuery, onCreate }) {
   return <aside className="sidebar">
-    <a className="brand" href="/" aria-label="Onda Quente, início"><span className="brand-mark"><Flame size={20} /></span><span>onda<span>quente</span><small>UBERLÂNDIA · MG</small></span></a>
+    <a className="brand" href="/" aria-label="Onda Quente, início"><img className="brand-logo" src="/onda-quente-logo.svg" alt="" /><span>onda<span>quente</span><small>UBERLÂNDIA · MG</small></span></a>
     <div className="sidebar-copy"><span className="eyebrow"><i /> DESCOBERTA LOCAL</span><h2>O comércio da cidade, <em>perto de você.</em></h2><p>Encontre empresas, serviços e lugares que movimentam Uberlândia.</p></div>
     <label className="search-field"><Search size={17} /><input aria-label="Buscar empresas" value={query} onChange={event => onQuery(event.target.value)} placeholder="Buscar por nome ou endereço" /></label>
     <div className="section-label"><span>CATEGORIAS</span><button onClick={() => { onCategory('todos'); onQuery(''); }}>Limpar filtros</button></div>
