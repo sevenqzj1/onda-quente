@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="g" x1="76" y1="64" x2="438" y2="442" gradientUnits="userSpaceOnUse"><stop stop-color="#F06BFF"/><stop offset=".42" stop-color="#A52CFF"/><stop offset="1" stop-color="#5424D8"/></linearGradient>
+ <linearGradient id="h" x1="125" y1="145" x2="384" y2="376" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF" stop-opacity=".98"/><stop offset=".5" stop-color="#DDB8FF"/><stop offset="1" stop-color="#8B4DFF"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="13" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="512" height="512" rx="116" fill="#10071D"/>
+<circle cx="256" cy="256" r="198" fill="#7D20E9" opacity=".12"/>
+<path d="M83 281c45-6 60-43 82-91 16-35 34-65 70-89-15 37-11 62 11 76 28 18 66 1 101-17-22 33-51 57-87 69 57-7 104 8 143 47-62-23-116-16-160 20-47 39-79 63-135 60 36-20 55-44 60-71-24 14-51 20-85 16Z" fill="url(#g)" filter="url(#glow)"/>
+<path d="M102 310c55 8 90-15 126-54 39-42 86-65 150-62-41 12-68 34-81 65 37-16 76-15 117 5-57-3-98 15-131 51-44 48-96 65-181 42 35-3 62-16 78-39-25 5-50 2-78-8Z" fill="url(#h)"/>
+<path d="M161 374c68 23 123 4 168-39 36-34 75-47 122-37-44 8-70 30-94 60-47 59-111 82-196 48Z" fill="url(#g)"/>
+<path d="M192 161c-4 34 12 57 42 65 30 8 61-5 95-24-23 36-54 55-92 55-50 0-80-37-45-96Z" fill="#F6D9FF" opacity=".85"/>
+<circle cx="389" cy="126" r="8" fill="#E7B5FF"/><circle cx="414" cy="158" r="4" fill="#B66AFF"/>
+</svg>
