@@ -34,8 +34,8 @@ export default function App() {
   async function handleSubmit(form) {
     try {
       const saved = await saveBusiness(form);
-      setBusinesses(current => [saved, ...current]);
-      setSelectedId(saved.id);
+      if (saved.status === 'local') setBusinesses(current => [saved, ...current]);
+      setSelectedId(saved.status === 'local' ? saved.id : null);
       setCategory('todos');
       setQuery('');
       setFormOpen(false);
