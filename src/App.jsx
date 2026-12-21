@@ -56,7 +56,21 @@ export default function App() {
   ), [businesses, category, query]);
   const selected = businesses.find(item => item.id === selectedId) || null;
 
-  function openBusinessForm() {\n    if (!session) {\n      setAuthOpen(true);\n      setNotice('Entre com sua conta Google para cadastrar uma empresa.');\n      return;\n    }\n    setFormOpen(true);\n  }\n\n  async function handleSubmit(form) {\n    if (!session) {\n      setAuthOpen(true);\n      setNotice('Entre com sua conta Google antes de enviar um cadastro.');\n      return;\n    }
+  function openBusinessForm() {
+    if (!session) {
+      setAuthOpen(true);
+      setNotice('Entre com sua conta Google para cadastrar uma empresa.');
+      return;
+    }
+    setFormOpen(true);
+  }
+
+  async function handleSubmit(form) {
+    if (!session) {
+      setAuthOpen(true);
+      setNotice('Entre com sua conta Google antes de enviar um cadastro.');
+      return;
+    }
     try {
       const saved = await saveBusiness(form);
       if (saved.status === 'local') setBusinesses(current => [saved, ...current]);
