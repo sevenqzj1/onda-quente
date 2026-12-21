@@ -146,7 +146,7 @@ export function ClientForm({ initialValue, onClose, onSave, busy }) {
             onChange={e => update('address', e.target.value)}
             placeholder={addressStatus === 'loading' ? 'Buscando endereço…' : 'Rua, número, bairro, cidade - UF'}
           />
-          <small>O endereço sugerido vem do OpenStreetMap. Confira especialmente o número e complemente se necessário.</small>
+          <small>A consulta envia somente as coordenadas ao OpenStreetMap, não o nome, telefone ou e-mail. Confira o número e complete o endereço.</small>
         </label>
         <label>Observações<textarea maxLength="1000" rows="3" value={form.notes} onChange={e => update('notes', e.target.value)} placeholder="Informações importantes sobre o cliente (opcional)."/></label>
         <div className="crm-form-note"><ShieldCheck size={15}/>Os dados ficam associados à sua conta e não são exibidos publicamente.</div>
