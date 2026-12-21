@@ -2,8 +2,14 @@ import { supabase } from './supabase.js';
 
 const STORAGE_KEY = 'oq-businesses-v2';
 function readLocal() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
-  catch { return []; }
+  try {
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current) return JSON.parse(current);
+    const legacy = JSON.parse(localStorage.getItem('oq-businesses') || '[]');
+    const migrated = legacy.map(item => ({ ...item, lat: null, lng: null, status: 'local' }));
+    if (migrated.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    return migrated;
+  } catch { return []; }
 }
 export async function loadBusinesses() {
   if (supabase) {
